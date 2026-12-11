@@ -151,6 +151,8 @@ declare const env: {
             moduleResolution: tsLanguage.ModuleResolutionKind?.NodeNext ?? 99, // NodeNext
             types: ["node"],
             allowJs: true,
+            // Node-RED initially creates extensionless inmemory:// models.
+            allowNonTsExtensions: true,
             lib: ["ES2022", "ES2022.String", "ES2022.Array", "ES2022.Object"],
             skipLibCheck: true,
             esModuleInterop: true,
