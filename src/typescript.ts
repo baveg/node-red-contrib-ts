@@ -431,16 +431,6 @@ export = (RED: NodeAPI) => {
     };
     
     (RED.nodes.registerType as any)("typescript", TypeScriptNode, {
-        dynamicModuleList: "libs",
-        settings: {
-            functionExternalModules: {
-                value: true,
-                exportable: true
-            },
-            functionTimeout: {
-                value:0,
-                exportable: true
-            }
-        }
+        dynamicModuleList: "libs"
     });
 };
