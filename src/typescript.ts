@@ -330,7 +330,7 @@ async function newCompilation(node: TsNode, comp: Compilation, def: TypeScriptNo
         await comp.ini();
     }
     catch (error: any) {
-        node.error('Error in function initialize: ' + (error.stack || error.message))
+        node.error('Error in function initialize: ' + (error?.stack || error?.message || String(error)))
     }
 }
 
@@ -339,17 +339,21 @@ async function getCompilation(node: TsNode, def: TypeScriptNodeDef, RED: any): P
         const updated: number = def.updated || 0;
 
         if (node.comp?.updated !== updated) {
-            try {
-                await node.comp?.fin();
-            } catch (error: any) {
-                node.error('Error in function finalize: ' + (error.stack || error.message));
+            const previous = node.comp;
+            if (previous) {
+                try {
+                    await previous.ready;
+                    await previous.fin();
+                } catch (error: any) {
+                    node.error('Error in function finalize: ' + (error?.stack || error?.message || String(error)));
+                }
             }
             node.comp = {
                 updated,
                 ready: Promise.resolve(),
-                fun: () => { throw 'no fun' },
-                ini: () => { throw 'no ini' },
-                fin: () => { throw 'no fin' },
+                fun: () => { throw new Error('no fun') },
+                ini: () => { throw new Error('no ini') },
+                fin: () => { throw new Error('no fin') },
             };
             node.comp.ready = newCompilation(node, node.comp, def, RED);
         }
@@ -357,7 +361,7 @@ async function getCompilation(node: TsNode, def: TypeScriptNodeDef, RED: any): P
         await node.comp.ready;
         return node.comp;
     } catch (error: any) {
-        node.error('Compilation error: ' + (error.stack || error.message));
+        node.error('Compilation error: ' + (error?.stack || error?.message || String(error)));
         return undefined;
     }
 }
@@ -385,12 +389,12 @@ export = (RED: NodeAPI) => {
 
         this.RED = RED;
 
-        // Precompile on node creation
-        getCompilation(this, def, RED);
-
         this.timeouts = new Set<any>();
         this.intervals = new Set<any>();
         this.def = def;
+
+        // Initialize runtime state before running user On Start code.
+        getCompilation(this, def, RED);
         
         this.on('input', async (msg: any, send: any, done: (err?: any) => void) => {
             const comp = await getCompilation(this, def, RED);
@@ -411,22 +415,30 @@ export = (RED: NodeAPI) => {
         });
         
         // Clean up compilation on node close
-        this.on('close', async () => {
+        this.on('close', async (_removed: boolean, done: () => void) => {
             try {
-                if (this.comp) await this.comp.fin();
+                const comp = this.comp;
+                if (comp) {
+                    await comp.ready;
+                    await comp.fin();
+                }
             } catch (error: any) {
-                this.error('Error in function finalize: ' + (error.stack || error.message));
+                this.error('Error in function finalize: ' + (error?.stack || error?.message || String(error)));
+            } finally {
+                try {
+                    this.timeouts.forEach(clearTimeout);
+                    this.timeouts.clear();
+                    this.intervals.forEach(clearInterval);
+                    this.intervals.clear();
+                    delete this.comp;
+
+                    if ((this as any).clearStatus) this.status({});
+                } catch (error: any) {
+                    this.error('Error in function cleanup: ' + (error?.stack || error?.message || String(error)));
+                } finally {
+                    done();
+                }
             }
-
-            if ((this as any).clearStatus) this.status({});
-
-            this.timeouts.forEach(clearTimeout);
-            this.timeouts.clear();
-
-            this.intervals.forEach(clearInterval);
-            this.intervals.clear();
-
-            delete this.comp;
         });
     };
     
