@@ -143,7 +143,7 @@ The TypeScript node has a Function-node-like interface, but its implementation a
 
 - **On Start** - Code executed once when the node starts (initialization)
 - **On Message** - Main function code executed for each incoming message  
-- **On Stop** - Code invoked when the node is stopped or redeployed (cleanup). The current close listener does not use Node-RED's async completion callback, so asynchronous cleanup is not guaranteed to finish before a replacement node starts.
+- **On Stop** - Code invoked when the node is stopped or redeployed (cleanup). On versions whose close listener does not use Node-RED's async completion callback (including the original 1.2.7 implementation), asynchronous cleanup is not guaranteed to finish before a replacement node starts. If your version includes a callback-based asynchronous close implementation, consult its runtime lifecycle documentation.
 
 #### Setup Tab
 
@@ -231,7 +231,7 @@ The runtime does not perform a full semantic TypeScript program check. Do not tr
 | Package executes but IntelliSense is missing | Check whether Monaco has the relevant declaration files, not only whether the package is installed. |
 | Error loading a configured module | Check the module name, import alias, Node-RED module configuration and runtime logs. |
 | Unexpected null or undefined at runtime | Check input/context values and add runtime guards. |
-| On Stop finishes after a redeploy | Keep cleanup bounded and be aware of the async-close limitation described above. |
+| On Stop finishes after a redeploy | Keep cleanup bounded and check whether your installed version includes callback-based asynchronous close support. |
 | Timeout does not stop async work | The VM timeout is not an asynchronous cancellation mechanism. |
 
 For local development, use a separate Node-RED installation or back up your flows before replacing the module. From a repository checkout:
