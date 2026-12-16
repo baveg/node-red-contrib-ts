@@ -70,8 +70,7 @@ function throwRequired(msg: string) {
 const customDelarePath = 'file:///custom-declare.d.ts'
 function configMonaco(editor: any, customDeclare: any, nodeLibs?: any[]) {
     const monaco = window.monaco || throwRequired("monaco");
-    const languages = monaco.languages || throwRequired("languages");
-    const tsLanguage = languages.typescript || throwRequired("tsLanguage");
+    const tsLanguage = (monaco.typescript ?? monaco.languages?.typescript) || throwRequired("tsLanguage");
     const tsEditor = editor || throwRequired("tsEditor");
     const tsConfig = tsLanguage.typescriptDefaults || throwRequired("tsConfig");
     const jsConfig = tsLanguage.javascriptDefaults || throwRequired("jsConfig");
@@ -146,12 +145,14 @@ declare const env: {
         });
 
         tsConfig.setCompilerOptions({
-            target: tsLanguage.ScriptTarget.ES2022,
-            module: tsLanguage.ModuleKind.NodeNext,
-            moduleResolution:
-                monaco.languages.typescript.ModuleResolutionKind.NodeNext,
+            // Monaco exposes only a subset of the TypeScript compiler enums.
+            target: tsLanguage.ScriptTarget?.ES2022 ?? 9, // ES2022
+            module: tsLanguage.ModuleKind?.NodeNext ?? 199, // NodeNext
+            moduleResolution: tsLanguage.ModuleResolutionKind?.NodeNext ?? 99, // NodeNext
             types: ["node"],
             allowJs: true,
+            // Node-RED initially creates extensionless inmemory:// models.
+            allowNonTsExtensions: true,
             lib: ["ES2022", "ES2022.String", "ES2022.Array", "ES2022.Object"],
             skipLibCheck: true,
             esModuleInterop: true,
@@ -538,7 +539,8 @@ function removeExtraLib(filePath: string) {
     const monaco = window.monaco;
     if (!monaco) throw new Error("monaco not found");
 
-    const tsConfig = monaco.languages.typescript.typescriptDefaults;
+    const tsLanguage = (monaco.typescript ?? monaco.languages?.typescript) || throwRequired("tsLanguage");
+    const tsConfig = tsLanguage.typescriptDefaults;
 
     // 1️⃣ 删除 editor model（如果存在）
     const uri = monaco.Uri.parse(filePath);
